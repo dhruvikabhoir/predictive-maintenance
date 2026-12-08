@@ -1,0 +1,24 @@
+services:
+  generator:
+    build: .
+    command: python data_generator.py
+    volumes:
+      - ./:/app          # both containers share the same folder (CSV files, logs)
+    # generator counts as "healthy" once it has started writing live data
+    healthcheck:
+      test: ["CMD", "test", "-f", "live_data.csv"]
+      interval: 3s
+      retries: 20
+
+  dashboard:
+    build: .
+    command: sh -c "python train_model.py && streamlit run app.py --server.address=0.0.0.0 --server.port=8501"
+    ports:
+      - "8501:8501"
+    volumes:
+      - ./:/app
+    environment:
+      - WEBHOOK_URL=${WEBHOOK_URL:-}
+    depends_on:
+      generator:
+        condition: service_healthy
